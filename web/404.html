@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>404 — Page Not Found | HK Downloader Pro</title>
+  <meta name="robots" content="noindex, follow">
+  <link rel="icon" type="image/png" href="/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #070b14;
+      --card: rgba(16, 24, 42, 0.85);
+      --border: rgba(34, 211, 238, 0.22);
+      --cy: #22d3ee;
+      --or: #ff6a1f;
+      --tx: #f1f5f9;
+      --mut: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at 50% 20%, rgba(34, 211, 238, 0.12), transparent 55%), var(--bg);
+      color: var(--tx);
+      font-family: 'Outfit', system-ui, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .card {
+      max-width: 480px;
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 36px 28px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--tx);
+      font-weight: 700;
+      font-size: 16px;
+      margin-bottom: 24px;
+    }
+    .brand img { width: 32px; height: 32px; border-radius: 8px; }
+    .brand b { color: var(--cy); }
+    .code {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 64px;
+      font-weight: 700;
+      line-height: 1;
+      background: linear-gradient(135deg, var(--cy), var(--or));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 10px;
+    }
+    h1 {
+      font-size: 22px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    p {
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--mut);
+      margin-bottom: 26px;
+    }
+    .actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 18px;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 14px;
+      text-decoration: none;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    .btn:hover { transform: translateY(-1px); opacity: 0.94; }
+    .btn-primary {
+      background: linear-gradient(135deg, #ff6a1f, #ff8f3f);
+      color: #fff;
+    }
+    .btn-secondary {
+      background: rgba(34, 211, 238, 0.1);
+      border: 1px solid rgba(34, 211, 238, 0.3);
+      color: var(--cy);
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <a href="/" class="brand">
+      <img src="/logo.png" alt="HK Downloader Pro">
+      <span>HK <b>Downloader</b> Pro</span>
+    </a>
+    <div class="code">404</div>
+    <h1>404 — Page Not Found</h1>
+    <p>The page you requested does not exist or has moved. Use the universal video downloader or explore our platform tools and GTA 6 guides below.</p>
+    <div class="actions">
+      <a href="/" class="btn btn-primary">Video Downloader</a>
+      <a href="/platforms/" class="btn btn-secondary">50+ Supported Platforms</a>
+      <a href="/gta-6-guides/" class="btn btn-secondary">GTA 6 Guides Hub</a>
+    </div>
+  </main>
+</body>
+</html>
