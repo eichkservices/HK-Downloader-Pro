@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Free AI Video Transcript Generator (YouTube, Instagram, Facebook, TikTok) | HK Downloader Pro</title>
+
+  <meta name="description" content="Extract instant, accurate transcripts, SRT subtitles, VTT captions, and AI summaries from YouTube, Instagram Reels, Facebook, TikTok, Twitter/X, Reddit, Vimeo, and SoundCloud. Free, fast, with Whisper AI.">
+  <meta name="keywords" content="video transcript generator, youtube transcript generator, instagram reel transcript, facebook video transcript, tiktok transcript, free srt generator, whisper ai video to text, hk downloader pro">
+  <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1">
+  <link rel="canonical" href="https://hkdownloader.online/video-transcript-generator/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="HK Downloader Pro">
+  <meta property="og:url" content="https://hkdownloader.online/video-transcript-generator/">
+  <meta property="og:title" content="Free AI Video Transcript Generator – HK Downloader Pro">
+  <meta property="og:description" content="Convert YouTube, Instagram, Facebook, TikTok, and X videos into clean text, timestamped transcripts, SRT/VTT subtitles, and AI summaries.">
+  <meta property="og:image" content="https://hkdownloader.online/logo.jpg">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Free AI Video Transcript Generator – HK Downloader Pro">
+  <meta name="twitter:description" content="Instant YouTube captions &amp; Groq Whisper AI video-to-text with .TXT, .SRT, .VTT export and 1-click AI summary.">
+  <meta name="twitter:image" content="https://hkdownloader.online/logo.jpg">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        "name": "AI Video Transcript Generator - HK Downloader Pro",
+        "url": "https://hkdownloader.online/video-transcript-generator/",
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "All",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "featureList": [
+          "YouTube instant caption transcript extraction",
+          "Groq Whisper AI transcription for Instagram, Facebook, TikTok, X, Reddit, Vimeo, SoundCloud",
+          "Timestamped, Clean Text, SRT, and VTT exports",
+          "1-click AI video summary and key takeaways"
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Which video platforms are supported?",
+            "acceptedAnswer": { "@type": "Answer", "text": "YouTube, Instagram Reels/Videos, Facebook, TikTok, Twitter/X, Reddit, Vimeo, SoundCloud, and more." }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I download SRT or VTT subtitle files?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Yes. Every transcript can be copied or downloaded as .TXT, .SRT, or .VTT subtitles with accurate timestamps." }
+          },
+          {
+            "@type": "Question",
+            "name": "Is there a video length limit?",
+            "acceptedAnswer": { "@type": "Answer", "text": "YouTube videos with built-in captions have no length limit. Whisper AI transcription supports videos up to 20 minutes and 24 MB audio." }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="/logo-192.png">
+  <link rel="apple-touch-icon" href="/logo-192.png">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="/style.css?v=3.2.1">
+  <link rel="stylesheet" href="/hk-theme.css?v=3.2.1">
+
+  <style>
+    .tx-controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 10px 0 6px;
+    }
+    .tx-select {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(34, 211, 238, 0.3);
+      color: #f1f5f9;
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-family: inherit;
+      outline: none;
+    }
+    .tx-byok {
+      margin: 6px 0 10px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px dashed rgba(148, 163, 184, 0.25);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 12px;
+      color: var(--mut);
+    }
+    .tx-byok summary { cursor: pointer; font-weight: 600; color: var(--cy); }
+    .tx-byok-row { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+    .tx-byok-input {
+      flex: 1;
+      min-width: 160px;
+      background: rgba(7, 11, 20, 0.9);
+      border: 1px solid rgba(34, 211, 238, 0.3);
+      color: #fff;
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .tx-pulse {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--cy);
+      box-shadow: 0 0 8px var(--cy);
+      margin-right: 6px;
+      animation: txPulse 1s infinite alternate;
+    }
+    @keyframes txPulse { from { opacity: .4; } to { opacity: 1; } }
+    .tx-error {
+      margin: 12px 0;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fecaca;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .tx-card {
+      margin: 14px 0 18px;
+      padding: 16px;
+      border-radius: 18px;
+      background: linear-gradient(160deg, rgba(255,255,255,.07), rgba(255,255,255,.02));
+      border: 1px solid rgba(34, 211, 238, 0.32);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(10px);
+    }
+    .tx-head { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
+    .tx-thumb { width: 64px; height: 48px; border-radius: 10px; background: rgba(15,23,42,.8); display:flex; align-items:center; justify-content:center; flex-shrink:0; overflow:hidden; color:var(--cy); }
+    .tx-title { font-size: 14px; font-weight: 700; color: #fff; line-height: 1.35; margin-bottom: 6px; word-break: break-word; }
+    .tx-badges { display: flex; flex-wrap: wrap; gap: 5px; }
+    .tx-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.08);
+      color: #cbd5e1;
+      letter-spacing: .02em;
+    }
+    .tx-badge.cyan { background: rgba(34,211,238,.18); color: #67e8f9; border: 1px solid rgba(34,211,238,.35); }
+    .tx-badge.mint { background: rgba(46,230,160,.16); color: #6ee7b7; border: 1px solid rgba(46,230,160,.35); }
+    .tx-badge.purple { background: rgba(168,85,247,.18); color: #d8b4fe; border: 1px solid rgba(168,85,247,.35); }
+    .tx-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .tx-act-btn {
+      background: rgba(15,23,42,.85);
+      border: 1px solid rgba(255,255,255,.16);
+      color: #e2e8f0;
+      border-radius: 9px;
+      padding: 6px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .tx-act-btn:hover { border-color: var(--cy); color: #fff; }
+    .tx-act-btn.ai { background: linear-gradient(135deg, rgba(168,85,247,.35), rgba(34,211,238,.28)); border-color: rgba(168,85,247,.5); color: #fff; }
+    .tx-tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; align-items: center; }
+    .tx-tab {
+      background: transparent;
+      border: 1px solid rgba(255,255,255,.12);
+      color: var(--mut);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tx-tab.active { background: rgba(34,211,238,.18); border-color: var(--cy); color: #fff; }
+    .tx-search {
+      flex: 1;
+      min-width: 130px;
+      background: rgba(7,11,20,.8);
+      border: 1px solid rgba(255,255,255,.14);
+      border-radius: 999px;
+      padding: 5px 12px;
+      color: #fff;
+      font-size: 12px;
+      outline: none;
+    }
+    .tx-body {
+      max-height: 420px;
+      overflow-y: auto;
+      padding: 10px;
+      border-radius: 12px;
+      background: rgba(7, 11, 20, 0.72);
+      border: 1px solid rgba(255,255,255,.08);
+    }
+    .tx-seg { display: flex; gap: 10px; padding: 6px 4px; border-bottom: 1px solid rgba(255,255,255,.05); font-size: 13px; line-height: 1.5; }
+    .tx-seg:last-child { border-bottom: none; }
+    .tx-ts { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--cy); min-width: 46px; padding-top: 2px; flex-shrink: 0; }
+    .tx-txt { color: #e2e8f0; }
+    .tx-para { font-size: 13.5px; line-height: 1.65; color: #e2e8f0; margin-bottom: 12px; }
+    .tx-para:last-child { margin-bottom: 0; }
+    .tx-pre { font-family: 'JetBrains Mono', monospace; font-size: 11.5px; line-height: 1.5; color: #cbd5e1; white-space: pre-wrap; margin: 0; }
+    .tx-mark { background: rgba(250, 204, 21, 0.35); color: #fef08a; border-radius: 3px; padding: 0 2px; }
+    .tx-empty { padding: 18px; text-align: center; color: var(--mut); font-size: 13px; }
+    .tx-sum-list { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.55; color: #e2e8f0; }
+    .tx-sum-list li { margin-bottom: 5px; }
+    .tx-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+    .tx-platforms-note { text-align: center; font-size: 11px; color: var(--mut); margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <div id="toastContainer" style="position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:9999;pointer-events:none;"></div>
+
+  <div class="hk-app" id="flow">
+    <div class="bgdim" id="bgDimArea">
+      <!-- Top Cyber Bar -->
+      <div class="top">
+        <a href="/" class="brand-link" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit;">
+          <img src="/logo.png" alt="HK Downloader Pro logo" class="hk-logo" width="34" height="34">
+          <div class="name">HK <b>Downloader</b> Pro</div>
+        </a>
+        <div class="top-actions" style="margin-left:auto;display:flex;align-items:center;gap:8px;">
+          <a href="/" class="sb" style="text-decoration:none;padding:6px 10px;">← Video Downloader</a>
+          <a href="/platforms/" class="sb" style="text-decoration:none;padding:6px 10px;">50+ Sites</a>
+        </div>
+      </div>
+
+      <!-- Hero -->
+      <h1>Paste. Extract. <span>Transcribe.</span></h1>
+      <p class="sub">Free AI video-to-text for YouTube, Instagram, Facebook, TikTok &amp; more.</p>
+
+      <!-- Glowing Cyber Input Box -->
+      <div class="bx" id="fbx">
+        <div>
+          <input type="text" id="txUrlInput" placeholder="Paste YouTube, Instagram, Facebook, TikTok, or X link" autocomplete="off" spellcheck="false">
+          <input type="text" id="txWebsiteHp" class="tx-hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+          <button type="button" class="go" id="txGoBtn">PASTE</button>
+        </div>
+      </div>
+
+      <div class="tx-controls-row">
+        <label style="font-size:11px;color:var(--mut);display:flex;align-items:center;gap:6px;">
+          Language:
+          <select id="txLangSelect" class="tx-select">
+            <option value="auto">Auto Detect</option>
+            <option value="en">English</option>
+            <option value="ur">Urdu</option>
+            <option value="hi">Hindi</option>
+            <option value="ar">Arabic</option>
+            <option value="es">Spanish</option>
+            <option value="fr">French</option>
+            <option value="de">German</option>
+            <option value="pt">Portuguese</option>
+            <option value="tr">Turkish</option>
+            <option value="id">Indonesian</option>
+          </select>
+        </label>
+        <span style="font-size:11px;color:var(--mut);">⚡ Instant YT captions · 🤖 Whisper AI fallback</span>
+      </div>
+
+      <details class="tx-byok" id="txByokDetails">
+        <summary>Optional: Use your own free Groq API key (unlimited, session-only)</summary>
+        <div class="tx-byok-row">
+          <input type="password" id="txByokKey" class="tx-byok-input" placeholder="gsk_... (stored in this tab only)">
+          <button type="button" id="txByokSave" class="tx-act-btn">Save</button>
+          <button type="button" id="txByokClear" class="tx-act-btn">Clear</button>
+        </div>
+      </details>
+
+      <!-- Status Line -->
+      <div class="fst" id="txStatus">&nbsp;</div>
+
+      <!-- Error Box -->
+      <div id="txErrorBox" class="tx-error hidden"></div>
+
+      <!-- Transcript Result Card -->
+      <div id="txResultCard" class="tx-card hidden">
+        <div class="tx-head">
+          <div class="tx-thumb" id="txThumb">&#9654;</div>
+          <div style="min-width:0;flex:1;">
+            <div class="tx-title" id="txTitle">Video Title</div>
+            <div class="tx-badges" id="txBadges"></div>
+          </div>
+        </div>
+
+        <div class="tx-actions">
+          <button type="button" class="tx-act-btn" id="txBtnCopy">📋 Copy</button>
+          <button type="button" class="tx-act-btn" id="txBtnTxt">⬇ .TXT</button>
+          <button type="button" class="tx-act-btn" id="txBtnSrt">⬇ .SRT</button>
+          <button type="button" class="tx-act-btn" id="txBtnVtt">⬇ .VTT</button>
+          <button type="button" class="tx-act-btn ai" id="txBtnSummary">✨ AI Summary</button>
+          <a href="/" class="tx-act-btn" id="txBtnDlVideo">↓ Download Video</a>
+        </div>
+
+        <div id="txSummaryCard" class="tx-card hidden" style="margin:0 0 12px;padding:12px;border-color:rgba(168,85,247,.4);">
+          <div style="font-size:11px;font-weight:700;color:#d8b4fe;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px;">✨ AI Summary &amp; Key Points</div>
+          <div id="txSummaryBody"></div>
+        </div>
+
+        <div class="tx-tabs">
+          <button type="button" class="tx-tab active" data-tab="timestamped">Timestamped</button>
+          <button type="button" class="tx-tab" data-tab="clean">Clean Text</button>
+          <button type="button" class="tx-tab" data-tab="srt">SRT Subtitles</button>
+          <input type="search" id="txSearchInput" class="tx-search" placeholder="Filter transcript...">
+        </div>
+
+        <div class="tx-body" id="txViewBody"></div>
+      </div>
+
+      <!-- Top Sponsor Slot (320x50) -->
+      <div id="adSlotTop" class="sponsor-station" style="margin: 14px auto 16px; border:none; background:transparent; padding:0;">
+        <div style="width:320px; max-width:100%; margin:0 auto; text-align:center;">
+          <div style="display:flex; justify-content:flex-end; margin-bottom:3px; padding-right:2px;">
+            <span style="font-family:'Chakra Petch',sans-serif; font-size:9px; font-weight:700; color:rgba(255,255,255,0.45); letter-spacing:.08em; text-transform:uppercase;">AD</span>
+          </div>
+          <div class="sponsor-frame-320" style="display:flex; justify-content:center; align-items:center; min-height:50px;">
+            <script type="text/javascript">
+              atOptions = {
+                'key' : '4b2df97582819d253d8e3ad0e8cdd918',
+                'format' : 'iframe',
+                'height' : 50,
+                'width' : 320,
+                'params' : {}
+              };
+            </script>
+            <script type="text/javascript" src="https://bellnewyork.org/22/4b2df97582819d253d8e3ad0e8cdd918"></script>
+          </div>
+        </div>
+      </div>
+
+      <!-- Native Sponsored Recommendation Box (Adsterra) -->
+      <div id="adSlotNative" class="sponsor-station native" style="margin: 18px auto 14px; padding: 0; text-align: center; border: none; background: transparent;">
+        <div style="display:flex; justify-content:flex-end; margin-bottom:4px; padding-right:2px; width:100%;">
+          <span style="font-family:'Chakra Petch',sans-serif; font-size:9px; font-weight:700; color:rgba(255,255,255,0.45); letter-spacing:.08em; text-transform:uppercase;">SPONSORED</span>
+        </div>
+        <script async="async" data-cfasync="false" src="https://bellnewyork.org/21/0dc5280b04ec0aeab29bb231530dbf13"></script>
+        <div id="container-0dc5280b04ec0aeab29bb231530dbf13"></div>
+      </div>
+
+      <p class="tx-platforms-note">Supports YouTube • Instagram • Facebook • TikTok • Twitter/X • Reddit • Vimeo • SoundCloud</p>
+
+      <!-- Legal Footer -->
+      <footer class="legal-footer" style="margin-top:auto; padding-top:24px; padding-bottom:28px; text-align:center; font-size:11px; color:var(--mut); display:flex; flex-wrap:wrap; justify-content:center; gap:6px 10px;">
+        <a href="/" style="color:var(--cy);text-decoration:none;font-weight:600;">Video Downloader</a> •
+        <a href="/platforms/" style="color:var(--mut);text-decoration:none;">Supported Platforms</a> •
+        <a href="/gta-6-guides/" style="color:var(--mut);text-decoration:none;">GTA 6 Guides</a> •
+        <a href="/privacy" style="color:var(--mut);text-decoration:none;">Privacy</a> •
+        <a href="/terms" style="color:var(--mut);text-decoration:none;">Terms</a> •
+        <a href="/dmca" style="color:var(--mut);text-decoration:none;">DMCA &amp; Contact</a>
+      </footer>
+    </div>
+  </div>
+
+  <script src="/transcript.js?v=1.0.0"></script>
+</body>
+</html>
