@@ -366,29 +366,43 @@ export async function onRequestGet(context) {
     }
 
     const isYt = targetUrl.includes('googlevideo') || targetUrl.includes('youtube');
-    const uasToTry = isYt ? [
-      'Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15',
-      'com.google.android.youtube/20.10.38 (Linux; U; Android 14; en_US) gzip',
-      'com.google.ios.youtube/20.03.02 (iPhone16,2; U; CPU iOS 18_2_1 like Mac OS X;)',
-      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36'
-    ] : [
-      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36'
-    ];
+    const ytAndroidUa = 'com.google.android.youtube/20.10.38 (Linux; U; Android 14; en_US) gzip';
+    const ytIosUa = 'com.google.ios.youtube/20.03.02 (iPhone16,2; U; CPU iOS 18_2_1 like Mac OS X;)';
+    const ytSafariUa = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15';
+    const chromeUa = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36';
+    let uasToTry = [chromeUa];
+    if (isYt) {
+      if (targetUrl.includes('c=ANDROID')) {
+        uasToTry = [ytAndroidUa, ytIosUa, ytSafariUa, chromeUa];
+      } else if (targetUrl.includes('c=IOS')) {
+        uasToTry = [ytIosUa, ytAndroidUa, ytSafariUa, chromeUa];
+      } else {
+        uasToTry = [ytSafariUa, ytAndroidUa, ytIosUa, chromeUa];
+      }
+    }
 
     const rangeHeader = request.headers.get('Range');
+    const hasBoundedRange = Boolean(rangeHeader && /^bytes=\d+-\d+$/i.test(rangeHeader.trim()));
+    const CHUNK_BYTES = 4 * 1024 * 1024; // 4 MB bounded chunks for YouTube googlevideo CDN
+    const useChunkedYt = isYt && !hasBoundedRange;
+    const effectiveRange = useChunkedYt ? `bytes=0-${CHUNK_BYTES - 1}` : rangeHeader;
+    let winningUa = uasToTry[0];
     let upstream = null;
 
     for (const ua of uasToTry) {
       const upstreamHeaders = { 'User-Agent': ua };
       if (referer) upstreamHeaders['Referer'] = referer;
-      if (rangeHeader) upstreamHeaders['Range'] = rangeHeader;
+      if (effectiveRange) upstreamHeaders['Range'] = effectiveRange;
 
       try {
         upstream = await fetch(targetUrl, {
-          headers: upstreamHeaders,
-          signal: AbortSignal.timeout(8000)
+          headers: upstreamHeaders
         });
-        if (upstream.ok || upstream.status === 206) break;
+        if (upstream.ok || upstream.status === 206) {
+          winningUa = ua;
+          break;
+        }
+        try { await upstream.body?.cancel(); } catch (e) {}
       } catch (e) {}
     }
 
@@ -411,7 +425,7 @@ export async function onRequestGet(context) {
             const fullFresh = freshTtUrl.startsWith('http') ? freshTtUrl : `https://www.tikwm.com${freshTtUrl.startsWith('/') ? '' : '/'}${freshTtUrl}`;
             const ttHeaders = { 'User-Agent': uasToTry[0], 'Referer': 'https://www.tiktok.com/' };
             if (rangeHeader) ttHeaders['Range'] = rangeHeader;
-            upstream = await fetch(fullFresh, { headers: ttHeaders, signal: AbortSignal.timeout(8000) });
+            upstream = await fetch(fullFresh, { headers: ttHeaders });
           }
         }
       } catch (e) {}
@@ -425,10 +439,14 @@ export async function onRequestGet(context) {
         for (const ua of uasToTry) {
           const upstreamHeaders = { 'User-Agent': ua };
           if (referer) upstreamHeaders['Referer'] = referer;
-          if (rangeHeader) upstreamHeaders['Range'] = rangeHeader;
+          if (effectiveRange) upstreamHeaders['Range'] = effectiveRange;
           try {
             upstream = await fetch(targetUrl, { headers: upstreamHeaders });
-            if (upstream.ok || upstream.status === 206) break;
+            if (upstream.ok || upstream.status === 206) {
+              winningUa = ua;
+              break;
+            }
+            try { await upstream.body?.cancel(); } catch (e) {}
           } catch (e) {}
         }
       }
@@ -441,10 +459,14 @@ export async function onRequestGet(context) {
           for (const ua of uasToTry) {
             const upstreamHeaders = { 'User-Agent': ua };
             if (referer) upstreamHeaders['Referer'] = referer;
-            if (rangeHeader) upstreamHeaders['Range'] = rangeHeader;
+            if (effectiveRange) upstreamHeaders['Range'] = effectiveRange;
             try {
               upstream = await fetch(targetUrl, { headers: upstreamHeaders });
-              if (upstream.ok || upstream.status === 206) break;
+              if (upstream.ok || upstream.status === 206) {
+                winningUa = ua;
+                break;
+              }
+              try { await upstream.body?.cancel(); } catch (e) {}
             } catch (e) {}
           }
         }
@@ -471,10 +493,14 @@ export async function onRequestGet(context) {
               for (const ua of uasToTry) {
                 const upstreamHeaders = { 'User-Agent': ua };
                 if (referer) upstreamHeaders['Referer'] = referer;
-                if (rangeHeader) upstreamHeaders['Range'] = rangeHeader;
+                if (effectiveRange) upstreamHeaders['Range'] = effectiveRange;
                 try {
                   upstream = await fetch(targetUrl, { headers: upstreamHeaders });
-                  if (upstream.ok || upstream.status === 206) break;
+                  if (upstream.ok || upstream.status === 206) {
+                    winningUa = ua;
+                    break;
+                  }
+                  try { await upstream.body?.cancel(); } catch (e) {}
                 } catch (e) {}
               }
             }
@@ -493,21 +519,77 @@ export async function onRequestGet(context) {
     const headers = new Headers();
     const contentType = upstream.headers.get('content-type') || 'application/octet-stream';
     const contentLength = upstream.headers.get('content-length');
-    const parsedLength = contentLength ? parseInt(contentLength, 10) : 0;
-
     const contentRange = upstream.headers.get('content-range');
     const acceptRanges = upstream.headers.get('accept-ranges');
 
     headers.set('Content-Type', contentType);
-    if (contentLength) headers.set('Content-Length', contentLength);
-    if (contentRange) headers.set('Content-Range', contentRange);
-    if (acceptRanges) headers.set('Accept-Ranges', acceptRanges);
-
     headers.set('Access-Control-Allow-Origin', '*');
     headers.set('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
     headers.set('Access-Control-Expose-Headers', 'Content-Length, Content-Range, Content-Type, Accept-Ranges');
     headers.set('Content-Disposition', `attachment; filename="${encodeURIComponent(filename)}"`);
     headers.set('Cache-Control', 'public, max-age=3600');
+
+    // Transparently stitch bounded 4 MB Range chunks into a single HTTP 200 stream for YouTube
+    if (useChunkedYt && upstream.status === 206 && contentRange) {
+      const crMatch = contentRange.match(/bytes\s+\d+-(\d+)\/(\d+)/i);
+      if (crMatch) {
+        const firstEnd = parseInt(crMatch[1], 10);
+        const totalBytes = parseInt(crMatch[2], 10);
+        headers.set('Content-Length', String(totalBytes));
+        headers.set('Accept-Ranges', 'bytes');
+
+        if (totalBytes <= firstEnd + 1) {
+          return new Response(upstream.body, { status: 200, headers });
+        }
+
+        let currentReader = upstream.body.getReader();
+        let nextOffset = firstEnd + 1;
+        const stream = new ReadableStream({
+          async pull(controller) {
+            try {
+              while (true) {
+                if (currentReader) {
+                  const { done, value } = await currentReader.read();
+                  if (!done) {
+                    controller.enqueue(value);
+                    return;
+                  }
+                  currentReader = null;
+                }
+                if (nextOffset >= totalBytes) {
+                  controller.close();
+                  return;
+                }
+                const chunkEnd = Math.min(nextOffset + CHUNK_BYTES - 1, totalBytes - 1);
+                const chHeaders = {
+                  'User-Agent': winningUa,
+                  'Range': `bytes=${nextOffset}-${chunkEnd}`
+                };
+                if (referer) chHeaders['Referer'] = referer;
+                const chResp = await fetch(targetUrl, { headers: chHeaders });
+                if (!chResp.ok && chResp.status !== 206) {
+                  controller.error(new Error(`Chunk fetch failed with HTTP ${chResp.status}`));
+                  return;
+                }
+                currentReader = chResp.body.getReader();
+                nextOffset = chunkEnd + 1;
+              }
+            } catch (e) {
+              controller.error(e);
+            }
+          },
+          cancel() {
+            try { currentReader?.cancel(); } catch (e) {}
+          }
+        });
+
+        return new Response(stream, { status: 200, headers });
+      }
+    }
+
+    if (contentLength) headers.set('Content-Length', contentLength);
+    if (contentRange) headers.set('Content-Range', contentRange);
+    if (acceptRanges) headers.set('Accept-Ranges', acceptRanges);
 
     return new Response(upstream.body, {
       status: upstream.status,

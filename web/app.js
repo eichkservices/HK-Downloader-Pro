@@ -2504,19 +2504,21 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
 
+    let mainUrl = tokenOrUrl;
+    let extraAudioUrl = formatObj?.audioUrl || null;
+    let downloadEndpoint = '';
+    let isYtStream = false;
+
     try {
-      let mainUrl = tokenOrUrl;
-      let extraAudioUrl = formatObj?.audioUrl || null;
       if (typeof tokenOrUrl === 'string' && tokenOrUrl.includes('|http')) {
         mainUrl = tokenOrUrl.split('|')[0];
         extraAudioUrl = tokenOrUrl.split('|')[1];
       }
 
-      let downloadEndpoint;
-      const isYtStream = (formatObj?.type || '').toLowerCase() === 'youtube' ||
-                         (mainUrl || '').includes('googlevideo') ||
-                         (mainUrl || '').includes('youtube') ||
-                         Boolean(formatObj?.videoId);
+      isYtStream = (formatObj?.type || '').toLowerCase() === 'youtube' ||
+                   (mainUrl || '').includes('googlevideo') ||
+                   (mainUrl || '').includes('youtube') ||
+                   Boolean(formatObj?.videoId);
 
       if (isYtStream) {
         const vidId = formatObj?.videoId || (mainUrl || '').match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([a-zA-Z0-9_-]{11})/)?.[1] || '';
@@ -2537,9 +2539,13 @@ document.addEventListener('DOMContentLoaded', () => {
         downloadEndpoint = `/api/download?token=${mainUrl}&filename=${encodeURIComponent(filename)}`;
       }
 
+      const YT_CHUNK_BYTES = 2 * 1024 * 1024; // 2 MB bounded Range chunks for YouTube
       let resp;
       try {
-        resp = await fetch(downloadEndpoint, { signal: controller.signal });
+        resp = await fetch(downloadEndpoint, {
+          signal: controller.signal,
+          headers: isYtStream ? { 'Range': `bytes=0-${YT_CHUNK_BYTES - 1}` } : undefined
+        });
       } catch (fetchErr) {
         // If proxy or direct fetch encounters a CORS network error, try direct URL ONLY if NOT googlevideo (prevent 403 IP lock)
         if (downloadEndpoint !== mainUrl && mainUrl.startsWith('http') && !mainUrl.includes('googlevideo') && !isYtStream) {
@@ -2558,25 +2564,21 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!resp || !resp.ok) throw new Error(`Server status ${resp ? resp.status : 'error'}`);
       }
 
-      const totalSize = knownSize || parseInt(resp.headers.get('content-length') || '0', 10) || 0;
-      const reader    = resp.body.getReader();
+      const contentRangeHeader = resp.headers.get('content-range') || '';
+      const crMatch = isYtStream && resp.status === 206 ? contentRangeHeader.match(/bytes\s+\d+-(\d+)\/(\d+)/i) : null;
+      const totalSize = crMatch
+        ? parseInt(crMatch[2], 10)
+        : (knownSize || parseInt(resp.headers.get('content-length') || '0', 10) || 0);
       const chunks    = [];
       let   received  = 0;
       let   startTime = Date.now();
       const speedSampler = new SpeedSampler(800);
 
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        chunks.push(value);
-        received += value.length;
-        speedSampler.add(value.length);
-
+      const updateProgressUi = () => {
         const currentSpeed = speedSampler.speed || (received / Math.max(0.1, (Date.now() - startTime) / 1000));
         const pct          = totalSize ? Math.round((received / totalSize) * 100) : null;
         const etaVal       = totalSize && currentSpeed > 0 ? Math.round((totalSize - received) / currentSpeed) : null;
 
-        // Drive Futuristic Progress Sheet
         if (window.HKUI) {
           window.HKUI.progress({
             percent: pct != null ? pct : Math.min(95, (received / (totalSize || 5242880)) * 100),
@@ -2586,13 +2588,11 @@ document.addEventListener('DOMContentLoaded', () => {
           });
         }
 
-        // Update list card
         const eta = etaVal;
         bar.style.width      = pct != null ? `${pct}%` : '50%';
         percent.textContent  = pct != null ? `${pct}%` : '…';
         meta.textContent     = `${fmtBytes(received)}${totalSize ? ' / ' + fmtBytes(totalSize) : ''}    ${fmtSpeed(currentSpeed)}${eta ? '    ' + fmtEta(eta) : ''}`;
 
-        // Sync with Task Modal
         if (taskProgressBar) taskProgressBar.style.width = pct != null ? `${pct}%` : '50%';
         if (taskProgressPct) taskProgressPct.textContent = pct != null ? `${pct}%` : '…';
         if (taskProgressSize) taskProgressSize.textContent = `${fmtBytes(received)}${totalSize ? ' / ' + fmtBytes(totalSize) : ''}`;
@@ -2605,7 +2605,6 @@ document.addEventListener('DOMContentLoaded', () => {
           }
         }
 
-        // Update floating Active Download Toast when Task Modal is minimized
         if (!taskDownloadModal || taskDownloadModal.classList.contains('hidden')) {
           updateActiveDownloadToast(
             title || filename,
@@ -2616,6 +2615,46 @@ document.addEventListener('DOMContentLoaded', () => {
               if (taskDownloadModal) taskDownloadModal.classList.remove('hidden');
             }
           );
+        }
+      };
+
+      const pumpReader = async (reader) => {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          received += value.length;
+          speedSampler.add(value.length);
+          updateProgressUi();
+        }
+      };
+
+      await pumpReader(resp.body.getReader());
+
+      if (crMatch) {
+        let offset = parseInt(crMatch[1], 10) + 1;
+        while (offset < totalSize) {
+          const end = Math.min(offset + YT_CHUNK_BYTES - 1, totalSize - 1);
+          let chResp = null;
+          let lastErr = null;
+          for (let attempt = 0; attempt < 3; attempt++) {
+            try {
+              chResp = await fetch(downloadEndpoint, {
+                signal: controller.signal,
+                headers: { 'Range': `bytes=${offset}-${end}` }
+              });
+              if (chResp.ok || chResp.status === 206) break;
+              lastErr = new Error(`Chunk status ${chResp.status}`);
+            } catch (err) {
+              if (err.name === 'AbortError') throw err;
+              lastErr = err;
+            }
+          }
+          if (!chResp || (!chResp.ok && chResp.status !== 206)) {
+            throw lastErr || new Error('Chunk download failed');
+          }
+          await pumpReader(chResp.body.getReader());
+          offset = end + 1;
         }
       }
 
