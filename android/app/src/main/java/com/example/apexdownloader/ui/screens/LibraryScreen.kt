@@ -208,10 +208,13 @@ fun LibraryScreen(
 
                                 // Format badge
                                 val ext = when {
-                                    item.type == "audio" -> "MP3"
-                                    item.localPath.endsWith(".mp3", true) -> "MP3"
+                                    item.localPath.endsWith(".mp3", true) || item.filename.endsWith(".mp3", true) -> "MP3"
+                                    item.localPath.endsWith(".m4a", true) || item.filename.endsWith(".m4a", true) -> "M4A"
+                                    item.formatId.contains("2160") -> "4K"
                                     item.formatId.contains("1080") -> "1080p"
                                     item.formatId.contains("720") -> "720p"
+                                    item.formatId.contains("480") -> "480p"
+                                    item.formatId.contains("360") -> "360p"
                                     else -> "MP4"
                                 }
                                 Box(

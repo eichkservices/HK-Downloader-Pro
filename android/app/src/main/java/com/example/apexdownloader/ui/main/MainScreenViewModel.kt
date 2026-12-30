@@ -112,7 +112,9 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
         val id = "dl_" + System.currentTimeMillis()
         val isAudio = filename.endsWith(".mp3", ignoreCase = true) ||
             filename.endsWith(".m4a", ignoreCase = true) ||
-            (formatId ?: "").contains("audio", ignoreCase = true)
+            filename.endsWith(".opus", ignoreCase = true) ||
+            filename.endsWith(".wav", ignoreCase = true) ||
+            filename.endsWith(".aac", ignoreCase = true)
         val type = if (isAudio) "audio" else VideoResolver.identifyLinkType(url)
 
         val item = DownloadItem(

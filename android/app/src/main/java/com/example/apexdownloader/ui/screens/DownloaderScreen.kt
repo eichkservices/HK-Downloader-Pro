@@ -650,9 +650,12 @@ fun DownloaderScreen(
 
                                 // Format badge in corner
                                 val badgeText = when {
-                                    item.type == "audio" -> "MP3"
+                                    item.filename.endsWith(".mp3", true) || item.filename.endsWith(".m4a", true) -> "MP3"
+                                    item.formatId.contains("2160") || item.filename.contains("4k", true) -> "4K"
                                     item.formatId.contains("1080") -> "1080p"
                                     item.formatId.contains("720") -> "720p"
+                                    item.formatId.contains("480") -> "480p"
+                                    item.formatId.contains("360") -> "360p"
                                     else -> "MP4"
                                 }
                                 Box(

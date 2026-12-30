@@ -47,11 +47,12 @@ fun HkPlayerModal(
     val context = LocalContext.current
     val file = remember(item.localPath) { File(item.localPath) }
     val isAudio = remember(item) {
-        item.type == "audio" ||
-            item.localPath.endsWith(".mp3", ignoreCase = true) ||
+        item.localPath.endsWith(".mp3", ignoreCase = true) ||
             item.localPath.endsWith(".m4a", ignoreCase = true) ||
             item.localPath.endsWith(".opus", ignoreCase = true) ||
-            item.localPath.endsWith(".wav", ignoreCase = true)
+            item.localPath.endsWith(".wav", ignoreCase = true) ||
+            item.filename.endsWith(".mp3", ignoreCase = true) ||
+            item.filename.endsWith(".m4a", ignoreCase = true)
     }
 
     var isPlaying by remember { mutableStateOf(true) }

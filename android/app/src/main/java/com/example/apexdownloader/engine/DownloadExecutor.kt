@@ -62,11 +62,12 @@ class DownloadExecutor(
         }
 
         var filenameClean = sanitizeFilename(item.filename.ifEmpty { "download_" + System.currentTimeMillis() })
-        val isAudio = item.type == "audio" ||
-            (formatId ?: "").contains("audio") ||
-            item.formatId.contains("audio") ||
-            filenameClean.endsWith(".mp3", ignoreCase = true) ||
-            filenameClean.endsWith(".m4a", ignoreCase = true)
+        val isAudio = filenameClean.endsWith(".mp3", ignoreCase = true) ||
+            filenameClean.endsWith(".m4a", ignoreCase = true) ||
+            filenameClean.endsWith(".opus", ignoreCase = true) ||
+            filenameClean.endsWith(".wav", ignoreCase = true) ||
+            filenameClean.endsWith(".aac", ignoreCase = true) ||
+            (item.type == "audio" && !filenameClean.endsWith(".mp4", ignoreCase = true))
         val defaultExt = if (isAudio) ".mp3" else ".mp4"
         if (!filenameClean.contains(".")) {
             filenameClean += defaultExt
