@@ -219,9 +219,13 @@ fun TaskDownloadModal(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         val qualityBadge = when {
-                                            item.type == "audio" -> "MP3 AUDIO"
+                                            item.filename.endsWith(".mp3", ignoreCase = true) ||
+                                                item.filename.endsWith(".m4a", ignoreCase = true) -> "MP3 AUDIO"
+                                            item.formatId.contains("2160") || item.filename.contains("4k", ignoreCase = true) -> "4K MP4"
                                             item.formatId.contains("1080") -> "1080p MP4"
                                             item.formatId.contains("720") -> "720p MP4"
+                                            item.formatId.contains("480") -> "480p MP4"
+                                            item.formatId.contains("360") -> "360p MP4"
                                             else -> "HD MP4"
                                         }
                                         Box(

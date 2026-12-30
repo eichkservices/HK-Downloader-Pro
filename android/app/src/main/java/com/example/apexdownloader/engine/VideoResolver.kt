@@ -276,6 +276,7 @@ private class YouTubeDirectResolver : Resolver {
         val clientNameId: String,
         val ua: String,
         val isEmbedded: Boolean = false,
+        val isNative: Boolean = false,
         val makeContext: () -> JSONObject
     )
 
@@ -315,32 +316,14 @@ private class YouTubeDirectResolver : Resolver {
 
     private fun getInnertubeClients(): List<InnertubeClientConfig> {
         val visionUa = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15"
+        // Prioritize native ANDROID / IOS clients first (matching functions/api/analyze.js) to avoid web 403s.
         return listOf(
-            InnertubeClientConfig(
-                name = "VISIONOS",
-                version = "1.02",
-                clientNameId = "101",
-                ua = visionUa,
-                makeContext = {
-                    JSONObject().apply {
-                        put("clientName", "VISIONOS")
-                        put("clientVersion", "1.02")
-                        put("deviceMake", "Apple")
-                        put("deviceModel", "RealityDevice17,1")
-                        put("userAgent", visionUa)
-                        put("osName", "visionOS")
-                        put("osVersion", "26.5.23O471")
-                        put("hl", "en")
-                        put("timeZone", "UTC")
-                        put("utcOffsetMinutes", 0)
-                    }
-                }
-            ),
             InnertubeClientConfig(
                 name = "ANDROID",
                 version = "20.10.38",
                 clientNameId = "3",
                 ua = "com.google.android.youtube/20.10.38 (Linux; U; Android 14; en_US) gzip",
+                isNative = true,
                 makeContext = {
                     JSONObject().apply {
                         put("clientName", "ANDROID")
@@ -358,6 +341,7 @@ private class YouTubeDirectResolver : Resolver {
                 version = "20.03.02",
                 clientNameId = "5",
                 ua = "com.google.ios.youtube/20.03.02 (iPhone16,2; U; CPU iOS 18_2_1 like Mac OS X;)",
+                isNative = true,
                 makeContext = {
                     JSONObject().apply {
                         put("clientName", "IOS")
@@ -368,6 +352,27 @@ private class YouTubeDirectResolver : Resolver {
                         put("osVersion", "18.2.1.22C161")
                         put("gl", "US")
                         put("hl", "en")
+                    }
+                }
+            ),
+            InnertubeClientConfig(
+                name = "VISIONOS",
+                version = "1.02",
+                clientNameId = "101",
+                ua = visionUa,
+                isNative = false,
+                makeContext = {
+                    JSONObject().apply {
+                        put("clientName", "VISIONOS")
+                        put("clientVersion", "1.02")
+                        put("deviceMake", "Apple")
+                        put("deviceModel", "RealityDevice17,1")
+                        put("userAgent", visionUa)
+                        put("osName", "visionOS")
+                        put("osVersion", "26.5.23O471")
+                        put("hl", "en")
+                        put("timeZone", "UTC")
+                        put("utcOffsetMinutes", 0)
                     }
                 }
             )
@@ -398,15 +403,20 @@ private class YouTubeDirectResolver : Resolver {
         val session = fetchWatchVisitorSession(vidId)
         for (c in getInnertubeClients()) {
             try {
+                val clientCtx = c.makeContext().apply {
+                    if (session.visitorData.isNotEmpty()) put("visitorData", session.visitorData)
+                }
                 val payload = JSONObject().apply {
                     put("videoId", vidId)
-                    put("context", JSONObject().apply { put("client", c.makeContext()) })
-                    put("playbackContext", JSONObject().apply {
-                        put("contentPlaybackContext", JSONObject().apply {
-                            put("html5Preference", "HTML5_PREF_WANTS")
-                            put("signatureTimestamp", session.sts)
+                    put("context", JSONObject().apply { put("client", clientCtx) })
+                    if (!c.isNative) {
+                        put("playbackContext", JSONObject().apply {
+                            put("contentPlaybackContext", JSONObject().apply {
+                                put("html5Preference", "HTML5_PREF_WANTS")
+                                put("signatureTimestamp", session.sts)
+                            })
                         })
-                    })
+                    }
                     put("contentCheckOk", true)
                     put("racyCheckOk", true)
                 }.toString()
@@ -417,9 +427,11 @@ private class YouTubeDirectResolver : Resolver {
                     .header("Content-Type", "application/json")
                     .header("X-YouTube-Client-Name", c.clientNameId)
                     .header("X-YouTube-Client-Version", c.version)
-                    .header("Origin", "https://www.youtube.com")
                     .header("User-Agent", c.ua)
-                    .header("Cookie", session.cookieHeader)
+                if (!c.isNative) {
+                    reqBuilder.header("Origin", "https://www.youtube.com")
+                    reqBuilder.header("Cookie", session.cookieHeader)
+                }
                 if (session.visitorData.isNotEmpty()) {
                     reqBuilder.header("X-Goog-Visitor-Id", session.visitorData)
                 }
@@ -496,17 +508,22 @@ private class YouTubeDirectResolver : Resolver {
 
         for (c in clients) {
             try {
+                val clientCtx = c.makeContext().apply {
+                    if (session.visitorData.isNotEmpty()) put("visitorData", session.visitorData)
+                }
                 val payload = JSONObject().apply {
                     put("videoId", vidId)
                     put("context", JSONObject().apply {
-                        put("client", c.makeContext())
+                        put("client", clientCtx)
                     })
-                    put("playbackContext", JSONObject().apply {
-                        put("contentPlaybackContext", JSONObject().apply {
-                            put("html5Preference", "HTML5_PREF_WANTS")
-                            put("signatureTimestamp", session.sts)
+                    if (!c.isNative) {
+                        put("playbackContext", JSONObject().apply {
+                            put("contentPlaybackContext", JSONObject().apply {
+                                put("html5Preference", "HTML5_PREF_WANTS")
+                                put("signatureTimestamp", session.sts)
+                            })
                         })
-                    })
+                    }
                     put("contentCheckOk", true)
                     put("racyCheckOk", true)
                 }.toString()
@@ -518,9 +535,11 @@ private class YouTubeDirectResolver : Resolver {
                     .header("Content-Type", "application/json")
                     .header("X-YouTube-Client-Name", c.clientNameId)
                     .header("X-YouTube-Client-Version", c.version)
-                    .header("Origin", "https://www.youtube.com")
                     .header("User-Agent", c.ua)
-                    .header("Cookie", session.cookieHeader)
+                if (!c.isNative) {
+                    reqBuilder.header("Origin", "https://www.youtube.com")
+                    reqBuilder.header("Cookie", session.cookieHeader)
+                }
                 if (session.visitorData.isNotEmpty()) {
                     reqBuilder.header("X-Goog-Visitor-Id", session.visitorData)
                 }

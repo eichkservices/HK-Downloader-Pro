@@ -96,6 +96,16 @@ class DownloadExecutor(
                 val videoUrl = downloadUrl.substringBefore("|")
                 val audioUrl = downloadUrl.substringAfter("|")
                 downloadAndMuxDirectFiles(currentItem, videoUrl, audioUrl, finalFile)
+            } else if (downloadUrl.contains("googlevideo.com", ignoreCase = true)) {
+                YoutubeChunkDownloader.download(
+                    context = context,
+                    client = client,
+                    repository = repository,
+                    item = currentItem,
+                    url = downloadUrl,
+                    destFile = finalFile,
+                    onProgress = onProgress
+                )
             } else {
                 downloadDirectFile(currentItem, downloadUrl, finalFile)
             }
@@ -340,27 +350,57 @@ class DownloadExecutor(
         // 1. Download video track (mapped smoothly to 0% -> 84%)
         checkActive(item.id)
         if (!videoPart.exists() || videoPart.length() == 0L) {
-            downloadDirectFile(
-                item = item.copy(localPath = destFile.absolutePath),
-                url = videoUrl,
-                destFile = videoPart,
-                markCompleted = false,
-                progressStart = 0f,
-                progressEnd = 84f
-            )
+            if (videoUrl.contains("googlevideo.com", ignoreCase = true)) {
+                YoutubeChunkDownloader.download(
+                    context = context,
+                    client = client,
+                    repository = repository,
+                    item = item.copy(localPath = destFile.absolutePath),
+                    url = videoUrl,
+                    destFile = videoPart,
+                    markCompleted = false,
+                    progressStart = 0f,
+                    progressEnd = 84f,
+                    onProgress = onProgress
+                )
+            } else {
+                downloadDirectFile(
+                    item = item.copy(localPath = destFile.absolutePath),
+                    url = videoUrl,
+                    destFile = videoPart,
+                    markCompleted = false,
+                    progressStart = 0f,
+                    progressEnd = 84f
+                )
+            }
         }
 
         // 2. Download audio track (mapped smoothly to 84% -> 96%)
         checkActive(item.id)
         if (!audioPart.exists() || audioPart.length() == 0L) {
-            downloadDirectFile(
-                item = item.copy(progress = 84f, localPath = destFile.absolutePath),
-                url = audioUrl,
-                destFile = audioPart,
-                markCompleted = false,
-                progressStart = 84f,
-                progressEnd = 96f
-            )
+            if (audioUrl.contains("googlevideo.com", ignoreCase = true)) {
+                YoutubeChunkDownloader.download(
+                    context = context,
+                    client = client,
+                    repository = repository,
+                    item = item.copy(progress = 84f, localPath = destFile.absolutePath),
+                    url = audioUrl,
+                    destFile = audioPart,
+                    markCompleted = false,
+                    progressStart = 84f,
+                    progressEnd = 96f,
+                    onProgress = onProgress
+                )
+            } else {
+                downloadDirectFile(
+                    item = item.copy(progress = 84f, localPath = destFile.absolutePath),
+                    url = audioUrl,
+                    destFile = audioPart,
+                    markCompleted = false,
+                    progressStart = 84f,
+                    progressEnd = 96f
+                )
+            }
         }
 
         // 3. Native Muxing via MediaMuxer
