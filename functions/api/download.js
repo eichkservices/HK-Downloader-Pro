@@ -2,26 +2,35 @@
 // Cloudflare Pages Function that proxies video/audio streams with proper CORS headers
 // so browser fetch() and streaming downloads never fail with CORS or network errors.
 
-// Rate limiting map: client IP -> { count, expiresAt }
+// Rate limiting maps: client IP -> { count, expiresAt }
 const RATE_LIMIT_WINDOW_MS = 5 * 60 * 1000; // 5 minutes
-const MAX_DOWNLOADS_PER_WINDOW = 25; // max 25 downloads per 5 minutes per IP
+const MAX_DOWNLOADS_PER_WINDOW = 25; // max 25 new downloads per 5 minutes per IP
+const MAX_CHUNKS_PER_WINDOW = 800; // max 800 continuation Range chunks per 5 minutes per IP
 const downloadIpCounts = new Map();
+const chunkIpCounts = new Map();
 
-function isDownloadRateLimited(ip) {
+function checkIpLimit(store, ip, maxCount) {
   if (!ip || ip === 'unknown') return false;
   const now = Date.now();
-  if (downloadIpCounts.size > 2000) {
-    for (const [key, val] of downloadIpCounts.entries()) {
-      if (val.expiresAt < now) downloadIpCounts.delete(key);
+  if (store.size > 2000) {
+    for (const [key, val] of store.entries()) {
+      if (val.expiresAt < now) store.delete(key);
     }
   }
-  const record = downloadIpCounts.get(ip);
+  const record = store.get(ip);
   if (!record || record.expiresAt < now) {
-    downloadIpCounts.set(ip, { count: 1, expiresAt: now + RATE_LIMIT_WINDOW_MS });
+    store.set(ip, { count: 1, expiresAt: now + RATE_LIMIT_WINDOW_MS });
     return false;
   }
   record.count += 1;
-  return record.count > MAX_DOWNLOADS_PER_WINDOW;
+  return record.count > maxCount;
+}
+
+function isDownloadRateLimited(ip, isContinuationChunk = false) {
+  if (isContinuationChunk) {
+    return checkIpLimit(chunkIpCounts, ip, MAX_CHUNKS_PER_WINDOW);
+  }
+  return checkIpLimit(downloadIpCounts, ip, MAX_DOWNLOADS_PER_WINDOW);
 }
 
 export async function onRequestOptions() {
@@ -296,9 +305,12 @@ async function resolveYoutubeFreshStream(videoId, targetItag = null, targetQuali
 export async function onRequestGet(context) {
   const { request } = context;
 
-  // Enforce IP Rate Limiting (Abuse Prevention)
+  // Enforce IP Rate Limiting (separate higher quota for continuation Range chunks N > 0)
   const clientIp = request.headers.get('CF-Connecting-IP') || request.headers.get('x-real-ip') || 'unknown';
-  if (isDownloadRateLimited(clientIp)) {
+  const incomingRange = request.headers.get('Range') || '';
+  const contMatch = incomingRange.trim().match(/^bytes=(\d+)-/i);
+  const isContinuationChunk = Boolean(contMatch && parseInt(contMatch[1], 10) > 0);
+  if (isDownloadRateLimited(clientIp, isContinuationChunk)) {
     return new Response(JSON.stringify({
       error: 'Fair-use download limit exceeded (max 25 requests / 5 min). Please wait a few minutes before starting more downloads.',
       code: 'RATE_LIMITED'
@@ -383,7 +395,7 @@ export async function onRequestGet(context) {
 
     const rangeHeader = request.headers.get('Range');
     const hasBoundedRange = Boolean(rangeHeader && /^bytes=\d+-\d+$/i.test(rangeHeader.trim()));
-    const CHUNK_BYTES = 4 * 1024 * 1024; // 4 MB bounded chunks for YouTube googlevideo CDN
+    const CHUNK_BYTES = 512 * 1024; // 512 KB bounded chunks stay under Cloudflare timeout on throttled YT videos
     const useChunkedYt = isYt && !hasBoundedRange;
     const effectiveRange = useChunkedYt ? `bytes=0-${CHUNK_BYTES - 1}` : rangeHeader;
     let winningUa = uasToTry[0];
@@ -566,13 +578,23 @@ export async function onRequestGet(context) {
                   'Range': `bytes=${nextOffset}-${chunkEnd}`
                 };
                 if (referer) chHeaders['Referer'] = referer;
-                const chResp = await fetch(targetUrl, { headers: chHeaders });
+                let chResp = await fetch(targetUrl, { headers: chHeaders });
                 if (!chResp.ok && chResp.status !== 206) {
-                  controller.error(new Error(`Chunk fetch failed with HTTP ${chResp.status}`));
-                  return;
+                  // Retry once with smaller 256 KB sub-chunk on throttled streams
+                  try { await chResp.body?.cancel(); } catch (e) {}
+                  const smallEnd = Math.min(nextOffset + (256 * 1024) - 1, totalBytes - 1);
+                  chHeaders['Range'] = `bytes=${nextOffset}-${smallEnd}`;
+                  chResp = await fetch(targetUrl, { headers: chHeaders });
+                  if (!chResp.ok && chResp.status !== 206) {
+                    controller.error(new Error(`Chunk fetch failed with HTTP ${chResp.status}`));
+                    return;
+                  }
+                  currentReader = chResp.body.getReader();
+                  nextOffset = smallEnd + 1;
+                } else {
+                  currentReader = chResp.body.getReader();
+                  nextOffset = chunkEnd + 1;
                 }
-                currentReader = chResp.body.getReader();
-                nextOffset = chunkEnd + 1;
               }
             } catch (e) {
               controller.error(e);

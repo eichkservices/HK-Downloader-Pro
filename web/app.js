@@ -2539,16 +2539,30 @@ document.addEventListener('DOMContentLoaded', () => {
         downloadEndpoint = `/api/download?token=${mainUrl}&filename=${encodeURIComponent(filename)}`;
       }
 
-      const YT_CHUNK_BYTES = 2 * 1024 * 1024; // 2 MB bounded Range chunks for YouTube
+      const INITIAL_YT_CHUNK = 512 * 1024; // 512 KB initial probe (safe for throttled long YT videos)
+      const FALLBACK_YT_CHUNK = 256 * 1024; // 256 KB safe chunk for throttled streams
+      const FAST_YT_CHUNK = 1024 * 1024; // 1 MB chunk when unthrottled
+      const chunk0Start = Date.now();
       let resp;
       try {
         resp = await fetch(downloadEndpoint, {
           signal: controller.signal,
-          headers: isYtStream ? { 'Range': `bytes=0-${YT_CHUNK_BYTES - 1}` } : undefined
+          headers: isYtStream ? { 'Range': `bytes=0-${INITIAL_YT_CHUNK - 1}` } : undefined
         });
+        if (isYtStream && (!resp.ok && resp.status !== 206)) {
+          // Retry chunk 0 with smaller 256 KB Range if 512 KB timed out / 502
+          resp = await fetch(downloadEndpoint, {
+            signal: controller.signal,
+            headers: { 'Range': `bytes=0-${FALLBACK_YT_CHUNK - 1}` }
+          });
+        }
       } catch (fetchErr) {
-        // If proxy or direct fetch encounters a CORS network error, try direct URL ONLY if NOT googlevideo (prevent 403 IP lock)
-        if (downloadEndpoint !== mainUrl && mainUrl.startsWith('http') && !mainUrl.includes('googlevideo') && !isYtStream) {
+        if (isYtStream && fetchErr.name !== 'AbortError') {
+          resp = await fetch(downloadEndpoint, {
+            signal: controller.signal,
+            headers: { 'Range': `bytes=0-${FALLBACK_YT_CHUNK - 1}` }
+          });
+        } else if (downloadEndpoint !== mainUrl && mainUrl.startsWith('http') && !mainUrl.includes('googlevideo') && !isYtStream) {
           resp = await fetch(mainUrl, { signal: controller.signal });
         } else {
           throw fetchErr;
@@ -2564,6 +2578,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!resp || !resp.ok) throw new Error(`Server status ${resp ? resp.status : 'error'}`);
       }
 
+      const chunk0ElapsedMs = Date.now() - chunk0Start;
       const contentRangeHeader = resp.headers.get('content-range') || '';
       const crMatch = isYtStream && resp.status === 206 ? contentRangeHeader.match(/bytes\s+\d+-(\d+)\/(\d+)/i) : null;
       const totalSize = crMatch
@@ -2618,43 +2633,80 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       };
 
-      const pumpReader = async (reader) => {
+      const pumpReader = async (reader, targetArr = chunks) => {
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
-          chunks.push(value);
+          targetArr.push(value);
           received += value.length;
           speedSampler.add(value.length);
           updateProgressUi();
         }
       };
 
-      await pumpReader(resp.body.getReader());
+      await pumpReader(resp.body.getReader(), chunks);
 
       if (crMatch) {
-        let offset = parseInt(crMatch[1], 10) + 1;
-        while (offset < totalSize) {
-          const end = Math.min(offset + YT_CHUNK_BYTES - 1, totalSize - 1);
-          let chResp = null;
+        const firstEnd = parseInt(crMatch[1], 10);
+        const startOffset = firstEnd + 1;
+        // Adaptive chunk sizing: fast unthrottled videos use 1 MB, throttled long videos use 256 KB
+        const adaptiveChunkBytes = (chunk0ElapsedMs < 1200 && firstEnd >= INITIAL_YT_CHUNK - 1)
+          ? FAST_YT_CHUNK
+          : FALLBACK_YT_CHUNK;
+
+        const ranges = [];
+        for (let off = startOffset; off < totalSize; off += adaptiveChunkBytes) {
+          ranges.push({ start: off, end: Math.min(off + adaptiveChunkBytes - 1, totalSize - 1) });
+        }
+
+        // Fetch a byte range with up to 3 retries and automatic half-size split retry on 502
+        const fetchByteRange = async (rStart, rEnd) => {
           let lastErr = null;
           for (let attempt = 0; attempt < 3; attempt++) {
             try {
-              chResp = await fetch(downloadEndpoint, {
+              const chResp = await fetch(downloadEndpoint, {
                 signal: controller.signal,
-                headers: { 'Range': `bytes=${offset}-${end}` }
+                headers: { 'Range': `bytes=${rStart}-${rEnd}` }
               });
-              if (chResp.ok || chResp.status === 206) break;
+              if (chResp.ok || chResp.status === 206) {
+                const parts = [];
+                await pumpReader(chResp.body.getReader(), parts);
+                return parts;
+              }
               lastErr = new Error(`Chunk status ${chResp.status}`);
+              if (chResp.status === 502 && (rEnd - rStart) > 131072) {
+                const mid = rStart + Math.floor((rEnd - rStart) / 2);
+                const left = await fetchByteRange(rStart, mid);
+                const right = await fetchByteRange(mid + 1, rEnd);
+                return left.concat(right);
+              }
             } catch (err) {
               if (err.name === 'AbortError') throw err;
               lastErr = err;
             }
           }
-          if (!chResp || (!chResp.ok && chResp.status !== 206)) {
-            throw lastErr || new Error('Chunk download failed');
+          throw lastErr || new Error('Chunk download failed');
+        };
+
+        // 3-lane parallel worker pool preserving strict byte order in chunkSlots
+        const chunkSlots = new Array(ranges.length);
+        let nextIndex = 0;
+        const workerCount = Math.min(3, ranges.length);
+        const workers = Array.from({ length: workerCount }, async () => {
+          while (true) {
+            const idx = nextIndex++;
+            if (idx >= ranges.length) return;
+            const { start, end } = ranges[idx];
+            chunkSlots[idx] = await fetchByteRange(start, end);
           }
-          await pumpReader(chResp.body.getReader());
-          offset = end + 1;
+        });
+        await Promise.all(workers);
+
+        for (let i = 0; i < chunkSlots.length; i++) {
+          const parts = chunkSlots[i];
+          if (parts) {
+            for (let j = 0; j < parts.length; j++) chunks.push(parts[j]);
+          }
         }
       }
 
