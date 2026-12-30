@@ -33,10 +33,13 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -46,6 +49,9 @@ import coil.compose.SubcomposeAsyncImage
 import com.example.apexdownloader.data.DownloadItem
 import com.example.apexdownloader.engine.VideoResolver
 import com.example.apexdownloader.theme.*
+import com.example.apexdownloader.ui.components.CyberGlowingInputBox
+import com.example.apexdownloader.ui.components.CyberPlatformsAccordion
+import com.example.apexdownloader.ui.components.CyberStatsPill
 import com.example.apexdownloader.ui.components.DeleteConfirmModal
 import com.example.apexdownloader.ui.components.TaskDownloadModal
 import com.example.apexdownloader.ui.components.formatBytesUi
@@ -386,173 +392,116 @@ fun DownloaderScreen(
         }
     }
 
+    // Keep root transparent so the cyber grid, ambient glows, and moving cyan scan line shine through!
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(BgDark)
             .padding(horizontal = 16.dp)
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp)
+            contentPadding = PaddingValues(top = 14.dp, bottom = 24.dp)
         ) {
-            // 1. Section Title: "DOWNLOADER"
+            // 1. Hero Headline & Glowing Cyber Input Box (exact match to hkdownloader.online)
             item {
+                val isAnalyzing = analysisState is AnalysisState.Analyzing
+                val isEmpty = urlInput.trim().isEmpty()
+                val activeCount = downloads.count { it.status == "downloading" || it.status == "waiting" }
+
                 Text(
-                    text = "DOWNLOADER",
+                    text = buildAnnotatedString {
+                        withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.ExtraBold)) {
+                            append("Paste. Pick. ")
+                        }
+                        withStyle(
+                            SpanStyle(
+                                brush = Brush.horizontalGradient(listOf(AccentOrange, AccentOrangeGold)),
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        ) {
+                            append("Download.")
+                        }
+                    },
+                    fontSize = 30.sp,
+                    lineHeight = 34.sp,
+                    letterSpacing = (-0.4).sp
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Any video, any site, full quality.",
                     color = TextSecondary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp,
-                    modifier = Modifier.padding(bottom = 10.dp)
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(bottom = 18.dp)
                 )
 
-                // 2. Glowing URL Input Box (Matching web .glowing-input-box)
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xFF0F131D))
-                        .border(1.dp, GlassBorderStrong, RoundedCornerShape(14.dp))
-                        .glowBorder(AccentOrange.copy(alpha = 0.25f), 14.dp)
-                        .padding(start = 14.dp, end = 6.dp),
-                    contentAlignment = Alignment.CenterStart
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // Inner text input field
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(end = 8.dp),
-                            contentAlignment = Alignment.CenterStart
-                        ) {
-                            if (urlInput.isEmpty()) {
-                                Text(
-                                    text = "Enter or paste video URL",
-                                    color = TextTertiary,
-                                    fontSize = 13.sp
-                                )
-                            }
-                            BasicTextField(
-                                value = urlInput,
-                                onValueChange = { urlInput = it },
-                                textStyle = TextStyle(color = TextPrimary, fontSize = 13.sp),
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                keyboardActions = KeyboardActions(onSearch = {
-                                    focusManager.clearFocus()
-                                    if (urlInput.trim().isNotEmpty()) {
-                                        viewModel.analyzeUrl(urlInput.trim())
-                                    }
-                                }),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-
-                        // Clear X button when URL is typed
-                        if (urlInput.isNotEmpty()) {
-                            IconButton(
-                                onClick = { urlInput = "" },
-                                modifier = Modifier.size(28.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = "Clear URL",
-                                    tint = TextTertiary,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(2.dp))
-                        }
-
-                        // Smart Reactive Single Action Button (Paste Link -> Download -> Analyzing...)
-                        val isAnalyzing = analysisState is AnalysisState.Analyzing
-                        val isEmpty = urlInput.trim().isEmpty()
-
-                        Button(
-                            onClick = {
-                                focusManager.clearFocus()
-                                if (isEmpty) {
-                                    val clip = clipboardManager.getText()?.text?.toString()?.trim() ?: ""
-                                    if (clip.isNotEmpty()) {
-                                        urlInput = clip
-                                        if (clip.startsWith("http://") || clip.startsWith("https://") || clip.contains(".")) {
-                                            viewModel.analyzeUrl(clip)
-                                        }
-                                    } else {
-                                        android.widget.Toast.makeText(context, "Clipboard is empty", android.widget.Toast.LENGTH_SHORT).show()
-                                    }
-                                } else {
-                                    viewModel.analyzeUrl(urlInput.trim())
-                                }
-                            },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.Transparent
-                            ),
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                            modifier = Modifier
-                                .height(44.dp)
-                                .background(
-                                    Brush.horizontalGradient(listOf(AccentOrange, AccentOrangeEnd)),
-                                    RoundedCornerShape(10.dp)
-                                )
-                        ) {
-                            if (isAnalyzing) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    CircularProgressIndicator(
-                                        color = Color(0xFF1A0B02),
-                                        strokeWidth = 2.dp,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        text = "Analyzing…",
-                                        color = Color(0xFF1A0B02),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.ExtraBold
-                                    )
-                                }
-                            } else if (isEmpty) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Default.ContentPaste,
-                                        contentDescription = null,
-                                        tint = Color(0xFF1A0B02),
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        text = "Paste Link",
-                                        color = Color(0xFF1A0B02),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.ExtraBold
-                                    )
+                // 2. Chamfered Cyber Input Box with animated moving neon border & slanted shimmering button
+                CyberGlowingInputBox(
+                    value = urlInput,
+                    onValueChange = { urlInput = it },
+                    isAnalyzing = isAnalyzing,
+                    onClearClick = { urlInput = "" },
+                    onActionClick = {
+                        focusManager.clearFocus()
+                        if (isEmpty) {
+                            val clip = clipboardManager.getText()?.text?.toString()?.trim() ?: ""
+                            if (clip.isNotEmpty()) {
+                                urlInput = clip
+                                if (clip.startsWith("http://") || clip.startsWith("https://") || clip.contains(".")) {
+                                    viewModel.analyzeUrl(clip)
                                 }
                             } else {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Default.ArrowDownward,
-                                        contentDescription = null,
-                                        tint = Color(0xFF1A0B02),
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        text = "Download",
-                                        color = Color(0xFF1A0B02),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.ExtraBold
-                                    )
-                                }
+                                android.widget.Toast.makeText(context, "Clipboard is empty", android.widget.Toast.LENGTH_SHORT).show()
                             }
+                        } else {
+                            viewModel.analyzeUrl(urlInput.trim())
                         }
                     }
+                )
+
+                // Live cyber status line
+                Spacer(modifier = Modifier.height(10.dp))
+                if (isAnalyzing) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(bottom = 10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(AccentCyan)
+                        )
+                        Text(
+                            text = "READING LINK & FINDING BEST QUALITY...",
+                            color = AccentCyan,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp
+                        )
+                    }
+                } else {
+                    Spacer(modifier = Modifier.height(10.dp))
                 }
+
+                // 3. Glowing TOTAL DOWNLOADS glass pill card
+                CyberStatsPill(
+                    totalDownloads = downloads.size,
+                    activeCount = activeCount
+                )
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // 4. Collapsible Dedicated Platform Downloaders (50+) bar
+                CyberPlatformsAccordion(
+                    onPlatformClick = { platform ->
+                        android.widget.Toast.makeText(
+                            context,
+                            "Paste any $platform link in the glowing box above!",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                )
 
                 Spacer(modifier = Modifier.height(22.dp))
 

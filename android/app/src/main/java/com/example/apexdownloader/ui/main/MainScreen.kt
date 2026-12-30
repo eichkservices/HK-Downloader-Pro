@@ -28,12 +28,20 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -108,50 +116,74 @@ fun MainScreen(
         )
     }
 
-    Scaffold(
-        topBar = {
-            // Obsidian Header matching Web App .app-header
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color(0xE606070A))
-                    .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    // Left Brand: Logo + Gradient Title + Version Badge
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        HkLogoIcon(modifier = Modifier.size(28.dp))
+    // Wrap entire Scaffold over AmbientGlowBackground so the cyber grid, radial glows,
+    // and moving glowing cyan scan line span seamlessly behind header, content, and floating dock!
+    Box(modifier = modifier.fillMaxSize()) {
+        AmbientGlowBackground(state = ambientState, modifier = Modifier.fillMaxSize())
 
+        Scaffold(
+            topBar = {
+                // Transparent Cyber Header matching hkdownloader.online .top
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        // Left Brand: Glowing HK Logo + exact website gradient brand text
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .border(1.dp, AccentOrange.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                                    .background(Color(0x66050914)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                HkLogoIcon(modifier = Modifier.size(30.dp))
+                            }
+
+                            Text(
+                                text = buildAnnotatedString {
+                                    withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Bold)) {
+                                        append("HK ")
+                                    }
+                                    withStyle(
+                                        SpanStyle(
+                                            brush = Brush.linearGradient(listOf(AccentOrange, AccentCyan)),
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    ) {
+                                        append("Downloader")
+                                    }
+                                    withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Bold)) {
+                                        append(" Pro")
+                                    }
+                                },
+                                fontSize = 18.sp,
+                                letterSpacing = 0.2.sp
+                            )
+                        }
+
+                        // Right: Version glass pill + Settings pill button
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = "HK Downloader Pro",
-                                style = TextStyle(
-                                    brush = Brush.linearGradient(
-                                        colors = listOf(Color.White, AccentOrange)
-                                    ),
-                                    fontSize = 17.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = (-0.2).sp
-                                )
-                            )
-
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(100.dp))
-                                    .background(Color(0x1F22D3EE))
-                                    .border(1.dp, Color(0x4022D3EE), RoundedCornerShape(100.dp))
-                                    .padding(horizontal = 7.dp, vertical = 2.dp)
+                                    .background(Color(0x1822D3EE))
+                                    .border(1.dp, AccentCyan.copy(alpha = 0.35f), RoundedCornerShape(100.dp))
+                                    .padding(horizontal = 9.dp, vertical = 5.dp)
                             ) {
                                 Text(
                                     text = "v2.9.5",
@@ -160,113 +192,161 @@ fun MainScreen(
                                     fontWeight = FontWeight.Bold
                                 )
                             }
+
+                            IconButton(
+                                onClick = { showingSettings = !showingSettings },
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0x12FFFFFF))
+                                    .border(
+                                        1.dp,
+                                        if (showingSettings) AccentOrange.copy(alpha = 0.6f) else GlassBorder,
+                                        CircleShape
+                                    )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Settings,
+                                    contentDescription = "Settings",
+                                    tint = if (showingSettings) AccentOrange else TextSecondary,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                            }
                         }
                     }
-
-                    // Right: Settings Action
-                    IconButton(
-                        onClick = { showingSettings = !showingSettings },
+                }
+            },
+            bottomBar = {
+                if (!showingSettings) {
+                    // Floating Glowing Cyan Pill Bottom Dock (exact match to hkdownloader.online .dock)
+                    Box(
                         modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(GlassBg)
-                            .border(1.dp, GlassBorder, CircleShape)
+                            .fillMaxWidth()
+                            .windowInsetsPadding(WindowInsets.navigationBars)
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Settings,
-                            contentDescription = "Settings",
-                            tint = if (showingSettings) AccentOrange else TextSecondary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-            }
-        },
-        bottomBar = {
-            if (!showingSettings) {
-                // Docked Glass Bottom Nav (Matching Web App .bottom-nav)
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Color(0xF206070A))
-                        .border(BorderStroke(1.dp, GlassBorder))
-                        .windowInsetsPadding(WindowInsets.navigationBars)
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        // Tab 0: Downloader
-                        val isDownloader = selectedTab == 0
                         Box(
                             modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable { selectedTab = 0 }
-                                .padding(vertical = 6.dp),
-                            contentAlignment = Alignment.Center
+                                .fillMaxWidth()
+                                .widthIn(max = 520.dp)
+                                .height(54.dp)
+                                .drawBehind {
+                                    drawRoundRect(
+                                        color = AccentCyan.copy(alpha = 0.16f),
+                                        topLeft = Offset(-3.dp.toPx(), -2.dp.toPx()),
+                                        size = Size(size.width + 6.dp.toPx(), size.height + 4.dp.toPx()),
+                                        cornerRadius = CornerRadius(999.dp.toPx()),
+                                        style = Stroke(width = 6.dp.toPx())
+                                    )
+                                }
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(Color(0xEB0A1022))
+                                .border(1.dp, AccentCyan.copy(alpha = 0.38f), RoundedCornerShape(999.dp))
+                                .padding(horizontal = 8.dp)
                         ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            Row(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceEvenly
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Download,
-                                    contentDescription = "Downloader",
-                                    tint = if (isDownloader) AccentOrange else TextTertiary,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                                Text(
-                                    text = "Downloader",
-                                    color = if (isDownloader) AccentOrange else TextTertiary,
-                                    fontSize = 11.sp,
-                                    fontWeight = if (isDownloader) FontWeight.Bold else FontWeight.Medium
-                                )
-                            }
-                        }
+                                val isDownloader = selectedTab == 0
+                                Row(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight(0.76f)
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(if (isDownloader) AccentOrange.copy(alpha = 0.16f) else Color.Transparent)
+                                        .border(
+                                            1.dp,
+                                            if (isDownloader) AccentOrange.copy(alpha = 0.55f) else Color.Transparent,
+                                            RoundedCornerShape(999.dp)
+                                        )
+                                        .clickable { selectedTab = 0 },
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Download,
+                                        contentDescription = "Downloader",
+                                        tint = if (isDownloader) AccentOrange else TextSecondary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "Downloader",
+                                        color = if (isDownloader) AccentOrange else TextSecondary,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (isDownloader) FontWeight.ExtraBold else FontWeight.Medium
+                                    )
+                                }
 
-                        // Tab 1: Library
-                        val isLibrary = selectedTab == 1
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable { selectedTab = 1 }
-                                .padding(vertical = 6.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Folder,
-                                    contentDescription = "Library",
-                                    tint = if (isLibrary) AccentCyan else TextTertiary,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                                Text(
-                                    text = "Library",
-                                    color = if (isLibrary) AccentCyan else TextTertiary,
-                                    fontSize = 11.sp,
-                                    fontWeight = if (isLibrary) FontWeight.Bold else FontWeight.Medium
-                                )
+                                val isLibrary = selectedTab == 1
+                                Row(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight(0.76f)
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(if (isLibrary) AccentCyan.copy(alpha = 0.14f) else Color.Transparent)
+                                        .border(
+                                            1.dp,
+                                            if (isLibrary) AccentCyan.copy(alpha = 0.5f) else Color.Transparent,
+                                            RoundedCornerShape(999.dp)
+                                        )
+                                        .clickable { selectedTab = 1 },
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Folder,
+                                        contentDescription = "Library",
+                                        tint = if (isLibrary) AccentCyan else TextSecondary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "Library",
+                                        color = if (isLibrary) AccentCyan else TextSecondary,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (isLibrary) FontWeight.ExtraBold else FontWeight.Medium
+                                    )
+                                }
+
+                                Row(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight(0.76f)
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .clickable { showingSettings = true },
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Settings,
+                                        contentDescription = "Settings",
+                                        tint = TextSecondary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "Settings",
+                                        color = TextSecondary,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
                             }
                         }
                     }
                 }
-            }
-        },
-        containerColor = BgDark
-    ) { innerPadding ->
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            AmbientGlowBackground(state = ambientState, modifier = Modifier.fillMaxSize())
+            },
+            containerColor = Color.Transparent
+        ) { innerPadding ->
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
 
             val isWideScreen = maxWidth > 600.dp
             val contentModifier = if (isWideScreen) {
@@ -501,5 +581,6 @@ fun MainScreen(
                 }
             }
         }
+    }
     }
 }
