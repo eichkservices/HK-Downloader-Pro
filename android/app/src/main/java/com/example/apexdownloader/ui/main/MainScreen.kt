@@ -50,6 +50,7 @@ import com.example.apexdownloader.data.DownloadItem
 import com.example.apexdownloader.theme.*
 import com.example.apexdownloader.ui.components.HkLogoIcon
 import com.example.apexdownloader.ui.components.HkPlayerModal
+import com.example.apexdownloader.ui.screens.BrowserLoginScreen
 import com.example.apexdownloader.ui.screens.DownloaderScreen
 import com.example.apexdownloader.ui.screens.LibraryScreen
 import com.example.apexdownloader.ui.screens.SettingsScreen
@@ -66,6 +67,7 @@ fun MainScreen(
 
     var selectedTab by remember { mutableIntStateOf(0) }
     var showingSettings by remember { mutableStateOf(false) }
+    var showingBrowserLogin by remember { mutableStateOf(false) }
 
     val analysisState by viewModel.analysisState.collectAsState()
     val downloads by viewModel.downloads.collectAsState()
@@ -217,7 +219,7 @@ fun MainScreen(
                 }
             },
             bottomBar = {
-                if (!showingSettings) {
+                if (!showingSettings && !showingBrowserLogin) {
                     // Floating Glowing Cyan Pill Bottom Dock (exact match to hkdownloader.online .dock)
                     Box(
                         modifier = Modifier
@@ -359,13 +361,16 @@ fun MainScreen(
             }
 
             Box(modifier = contentModifier) {
-                if (showingSettings) {
-                    SettingsScreen(
-                        viewModel = viewModel,
-                        onBack = { showingSettings = false }
+                when {
+                    showingBrowserLogin -> BrowserLoginScreen(
+                        onBack = { showingBrowserLogin = false }
                     )
-                } else {
-                    when (selectedTab) {
+                    showingSettings -> SettingsScreen(
+                        viewModel = viewModel,
+                        onBack = { showingSettings = false },
+                        onOpenBrowserLogin = { showingBrowserLogin = true }
+                    )
+                    else -> when (selectedTab) {
                         0 -> DownloaderScreen(viewModel = viewModel)
                         1 -> LibraryScreen(
                             viewModel = viewModel,
@@ -397,8 +402,8 @@ fun MainScreen(
                             )
                             Card(
                                 shape = RoundedCornerShape(14.dp),
-                                colors = CardDefaults.cardColors(containerColor = Color(0xF210141F)),
-                                border = BorderStroke(1.dp, AccentOrange.copy(alpha = 0.55f)),
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFF0A1022)),
+                                border = BorderStroke(1.dp, AccentOrange.copy(alpha = 0.65f)),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
@@ -498,8 +503,8 @@ fun MainScreen(
                         completedToastItem?.let { doneItem ->
                             Card(
                                 shape = RoundedCornerShape(14.dp),
-                                colors = CardDefaults.cardColors(containerColor = Color(0xF510181D)),
-                                border = BorderStroke(1.dp, GreenActive.copy(alpha = 0.6f)),
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFF0A1C16)),
+                                border = BorderStroke(1.dp, GreenActive.copy(alpha = 0.65f)),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {

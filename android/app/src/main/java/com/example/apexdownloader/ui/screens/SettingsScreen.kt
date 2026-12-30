@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.apexdownloader.engine.WebViewSessionManager
 import com.example.apexdownloader.theme.*
 import com.example.apexdownloader.ui.main.MainScreenViewModel
 import kotlinx.coroutines.Dispatchers
@@ -33,7 +34,8 @@ import kotlinx.coroutines.withContext
 fun SettingsScreen(
     viewModel: MainScreenViewModel,
     modifier: Modifier = Modifier,
-    onBack: (() -> Unit)? = null
+    onBack: (() -> Unit)? = null,
+    onOpenBrowserLogin: () -> Unit = {}
 ) {
     val scrollState = rememberScrollState()
 
@@ -122,6 +124,100 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Disable Battery Optimization", color = Color(0xFF06070A), fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Card: Connected Accounts (Sandboxed Built-in WebView Browser)
+        var sessionStatus by remember { mutableStateOf(WebViewSessionManager.getSignedInStatusMap()) }
+        val signedInCount = sessionStatus.values.count { it }
+
+        Card(
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = BgPanel),
+            border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.35f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Connected Accounts (Built-in Browser)",
+                        color = TextPrimary,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = if (signedInCount > 0) "$signedInCount signed in" else "Guest",
+                        color = if (signedInCount > 0) GreenActive else TextSecondary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Text(
+                    text = "Sign in directly on official sites (YouTube, Instagram, Facebook, TikTok, X) using Android's sandboxed WebView. Your session stays strictly on this device.",
+                    color = TextSecondary,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    modifier = Modifier.padding(bottom = 12.dp)
+                )
+
+                // Live status chips row
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    WebViewSessionManager.supportedPlatforms.take(4).forEach { p ->
+                        val ok = sessionStatus[p.id] == true
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (ok) GreenActive.copy(alpha = 0.14f) else GlassBg,
+                            border = BorderStroke(1.dp, if (ok) GreenActive.copy(alpha = 0.5f) else GlassBorder)
+                        ) {
+                            Text(
+                                text = (if (ok) "✓ " else "") + p.label,
+                                color = if (ok) GreenActive else TextSecondary,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+
+                Button(
+                    onClick = onOpenBrowserLogin,
+                    colors = ButtonDefaults.buttonColors(containerColor = AccentOrange),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Open Sign-In Browser", color = Color(0xFF1A0B00), fontWeight = FontWeight.ExtraBold)
+                }
+
+                if (signedInCount > 0) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = {
+                            WebViewSessionManager.clearAllSessions {
+                                sessionStatus = WebViewSessionManager.getSignedInStatusMap()
+                            }
+                        },
+                        border = BorderStroke(1.dp, RedFailed.copy(alpha = 0.55f)),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Sign Out & Clear All Sessions", color = RedFailed, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
