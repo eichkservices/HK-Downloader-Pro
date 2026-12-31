@@ -98,16 +98,21 @@ fun DownloaderScreen(
     val activeTaskModalId by viewModel.activeTaskModalId.collectAsState()
 
     var showFormatDialog by remember { mutableStateOf<AnalysisState.Success?>(null) }
+    var analysisError by remember { mutableStateOf<String?>(null) }
     var itemToDelete by remember { mutableStateOf<DownloadItem?>(null) }
 
     LaunchedEffect(analysisState) {
         when (val state = analysisState) {
+            is AnalysisState.Analyzing -> {
+                analysisError = null
+            }
             is AnalysisState.Success -> {
+                analysisError = null
                 showFormatDialog = state
                 viewModel.resetAnalysis()
             }
             is AnalysisState.Error -> {
-                android.widget.Toast.makeText(context, state.message, android.widget.Toast.LENGTH_LONG).show()
+                analysisError = state.message
                 viewModel.resetAnalysis()
             }
             else -> {}
@@ -458,7 +463,7 @@ fun DownloaderScreen(
                     }
                 )
 
-                // Live cyber status line
+                // Live cyber status line or persistent error banner
                 Spacer(modifier = Modifier.height(10.dp))
                 if (isAnalyzing) {
                     Row(
@@ -479,6 +484,43 @@ fun DownloaderScreen(
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.8.sp
                         )
+                    }
+                } else if (!analysisError.isNullOrBlank()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFF261014))
+                            .border(1.dp, Color(0x66FF4D6A), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ErrorOutline,
+                            contentDescription = null,
+                            tint = Color(0xFFFF6B81),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = analysisError ?: "",
+                            color = Color(0xFFFFD1D8),
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            onClick = { analysisError = null },
+                            modifier = Modifier.size(24.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Dismiss error",
+                                tint = Color(0xFFFF9AAD),
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
                 } else {
                     Spacer(modifier = Modifier.height(10.dp))

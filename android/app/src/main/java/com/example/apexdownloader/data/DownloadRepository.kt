@@ -14,6 +14,7 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 class DownloadRepository(context: Context) {
+    private val appContext = context.applicationContext
     private val prefs = context.getSharedPreferences("apex_downloads", Context.MODE_PRIVATE)
     private val gson = Gson()
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -181,6 +182,12 @@ class DownloadRepository(context: Context) {
     }
 
     private fun deletePartialFiles(item: DownloadItem) {
+        try {
+            val safeId = item.id.replace(Regex("[^a-zA-Z0-9_-]"), "_")
+            val ytWorkDir = File(appContext.cacheDir, "hk_ytdlp/$safeId")
+            if (ytWorkDir.exists()) ytWorkDir.deleteRecursively()
+        } catch (_: Exception) {}
+
         if (item.localPath.isNotEmpty()) {
             try {
                 val file = File(item.localPath)
@@ -191,6 +198,12 @@ class DownloadRepository(context: Context) {
                     File(parent, file.name + ".vid.part.part").takeIf { it.exists() }?.delete()
                     File(parent, file.name + ".aud.part").takeIf { it.exists() }?.delete()
                     File(parent, file.name + ".aud.part.part").takeIf { it.exists() }?.delete()
+                }
+                val partsDir = File(appContext.cacheDir, "hk_parts")
+                if (partsDir.exists()) {
+                    File(partsDir, file.name + ".part").takeIf { it.exists() }?.delete()
+                    File(partsDir, file.name + ".vid.part").takeIf { it.exists() }?.delete()
+                    File(partsDir, file.name + ".aud.part").takeIf { it.exists() }?.delete()
                 }
             } catch (e: Exception) { /* ignore */ }
         }

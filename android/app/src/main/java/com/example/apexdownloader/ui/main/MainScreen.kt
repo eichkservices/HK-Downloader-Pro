@@ -188,7 +188,7 @@ fun MainScreen(
                                     .padding(horizontal = 9.dp, vertical = 5.dp)
                             ) {
                                 Text(
-                                    text = "v2.9.5",
+                                    text = "v2.9.7",
                                     color = AccentCyan,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold

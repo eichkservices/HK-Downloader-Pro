@@ -37,6 +37,7 @@ class DownloadExecutor(
 
         fun cancelActiveCall(id: String) {
             activeCalls.remove(id)?.cancel()
+            YtDlpEngine.cancel(id)
         }
     }
 
@@ -82,31 +83,72 @@ class DownloadExecutor(
         repository.addOrUpdateDownload(currentItem)
         onProgress(currentItem)
 
-        if (item.type in VideoResolver.videoPlatformTypes && !desktopServerUrl.isNullOrEmpty() && formatId?.startsWith("cobalt|") != true && formatId?.startsWith("http") != true) {
-            downloadViaDesktopServer(currentItem, desktopServerUrl, formatId, finalFile)
+        val effectiveFormatId = formatId?.takeIf { it.isNotEmpty() } ?: item.formatId.takeIf { it.isNotEmpty() }
+
+        if (effectiveFormatId?.startsWith("ytdlp|") == true) {
+            YtDlpEngine.downloadVideo(
+                context = context,
+                repository = repository,
+                item = currentItem,
+                formatSelector = effectiveFormatId.substringAfter("ytdlp|"),
+                destFile = finalFile,
+                onProgress = onProgress
+            )
+        } else if (item.type in VideoResolver.videoPlatformTypes && !desktopServerUrl.isNullOrEmpty() && effectiveFormatId?.startsWith("cobalt|") != true && effectiveFormatId?.startsWith("http") != true) {
+            downloadViaDesktopServer(currentItem, desktopServerUrl, effectiveFormatId, finalFile)
         } else if (item.type == "google-drive" && item.url.contains("/folders/")) {
             downloadGDriveFolder(currentItem, downloadsDir)
         } else {
             val downloadUrl = when {
-                formatId?.startsWith("cobalt|") == true -> formatId.substringAfter("cobalt|")
-                formatId?.startsWith("http://") == true || formatId?.startsWith("https://") == true -> formatId
-                item.formatId.isNotEmpty() && (item.formatId.startsWith("http://") || item.formatId.startsWith("https://")) -> item.formatId
+                effectiveFormatId?.startsWith("cobalt|") == true -> effectiveFormatId.substringAfter("cobalt|")
+                effectiveFormatId?.startsWith("http://") == true || effectiveFormatId?.startsWith("https://") == true -> effectiveFormatId
                 else -> getDirectDownloadUrl(item.url, item.type)
             }
             if (downloadUrl.contains("|http")) {
                 val videoUrl = downloadUrl.substringBefore("|")
                 val audioUrl = downloadUrl.substringAfter("|")
-                downloadAndMuxDirectFiles(currentItem, videoUrl, audioUrl, finalFile)
+                try {
+                    downloadAndMuxDirectFiles(currentItem, videoUrl, audioUrl, finalFile)
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (e: Exception) {
+                    if (item.type == "youtube" || downloadUrl.contains("googlevideo.com", ignoreCase = true)) {
+                        YtDlpEngine.downloadVideo(
+                            context = context,
+                            repository = repository,
+                            item = currentItem,
+                            formatSelector = "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best",
+                            destFile = finalFile,
+                            onProgress = onProgress
+                        )
+                    } else {
+                        throw e
+                    }
+                }
             } else if (downloadUrl.contains("googlevideo.com", ignoreCase = true)) {
-                YoutubeChunkDownloader.download(
-                    context = context,
-                    client = client,
-                    repository = repository,
-                    item = currentItem,
-                    url = downloadUrl,
-                    destFile = finalFile,
-                    onProgress = onProgress
-                )
+                try {
+                    YoutubeChunkDownloader.download(
+                        context = context,
+                        client = client,
+                        repository = repository,
+                        item = currentItem,
+                        url = downloadUrl,
+                        destFile = finalFile,
+                        onProgress = onProgress
+                    )
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (e: Exception) {
+                    val sel = if (isAudio) "audio_mp3" else "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best"
+                    YtDlpEngine.downloadVideo(
+                        context = context,
+                        repository = repository,
+                        item = currentItem,
+                        formatSelector = sel,
+                        destFile = finalFile,
+                        onProgress = onProgress
+                    )
+                }
             } else {
                 downloadDirectFile(currentItem, downloadUrl, finalFile)
             }
@@ -125,7 +167,8 @@ class DownloadExecutor(
     ) {
         checkActive(item.id)
 
-        val partFile = File(destFile.parentFile, destFile.name + ".part")
+        val partsDir = File(context.cacheDir, "hk_parts").apply { if (!exists()) mkdirs() }
+        val partFile = File(partsDir, destFile.name.removeSuffix(".part") + ".part")
         val existingBytes = if (partFile.exists()) partFile.length() else 0L
         val lowerUrl = url.lowercase()
 
@@ -345,8 +388,9 @@ class DownloadExecutor(
         audioUrl: String,
         destFile: File
     ) {
-        val videoPart = File(destFile.parentFile, destFile.name + ".vid.part")
-        val audioPart = File(destFile.parentFile, destFile.name + ".aud.part")
+        val partsDir = File(context.cacheDir, "hk_parts").apply { if (!exists()) mkdirs() }
+        val videoPart = File(partsDir, destFile.name + ".vid.part")
+        val audioPart = File(partsDir, destFile.name + ".aud.part")
 
         // 1. Download video track (mapped smoothly to 0% -> 84%)
         checkActive(item.id)

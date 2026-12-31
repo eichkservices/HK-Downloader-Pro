@@ -23,12 +23,21 @@ if (hasSigningConfig) {
 android {
     namespace = "com.example.apexdownloader"
     compileSdk = 36
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = false
+        }
+    }
+
     defaultConfig {
         applicationId = "com.example.apexdownloader"
         minSdk = 24
         targetSdk = 36
-        versionCode = 45
-        versionName = "2.9.5"
+        versionCode = 47
+        versionName = "2.9.7"
     }
 
     signingConfigs {
@@ -63,6 +72,9 @@ android {
     }
 
     packaging {
+      jniLibs {
+        useLegacyPackaging = true
+      }
       resources {
         excludes += "/META-INF/{AL2.0,LGPL2.1}"
       }
@@ -124,4 +136,8 @@ dependencies {
 
   // Real thumbnail images in the downloads list, instead of generic icons
   implementation("io.coil-kt:coil-compose:2.7.0")
+
+  // On-device yt-dlp + FFmpeg engine (runs directly on the phone's own IP)
+  implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
+  implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1")
 }

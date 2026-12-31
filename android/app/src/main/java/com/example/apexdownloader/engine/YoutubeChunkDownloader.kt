@@ -11,12 +11,11 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
-import java.net.URLEncoder
 
 /**
  * Standalone bounded Range chunk downloader for YouTube googlevideo.com streams.
- * Uses 1 MB bounded Range chunks (512 KB on Cloudflare proxy fallback, stepping down to 256 KB on retry)
- * so YouTube does not reject or stall open-ended GET requests.
+ * Uses 1 MB bounded Range chunks directly from the device IP (stepping down to 256 KB on retry).
+ * Stores temporary .part files in app-private cacheDir to avoid Android 11+ Scoped Storage EACCES errors.
  */
 object YoutubeChunkDownloader {
 
@@ -97,6 +96,13 @@ object YoutubeChunkDownloader {
         return if (m > 0L) "${m}m ${s}s" else "${s}s"
     }
 
+    private fun getPrivatePartFile(context: Context, destFile: File): File {
+        val partsDir = File(context.cacheDir, "hk_parts")
+        if (!partsDir.exists()) partsDir.mkdirs()
+        val baseName = destFile.name.removeSuffix(".part")
+        return File(partsDir, "$baseName.part")
+    }
+
     suspend fun download(
         context: Context,
         client: OkHttpClient,
@@ -111,9 +117,9 @@ object YoutubeChunkDownloader {
         usedProxyFallback: Boolean = false,
         onProgress: suspend (DownloadItem) -> Unit
     ) {
-        val partFile = File(destFile.parentFile, destFile.name + ".part")
+        val partFile = getPrivatePartFile(context, destFile)
         var offset = if (partFile.exists()) partFile.length() else 0L
-        var chunkSize = if (usedProxyFallback) 512 * 1024L else 1024 * 1024L
+        var chunkSize = 1024 * 1024L
         val speedTracker = SpeedTracker()
         speedTracker.record(System.currentTimeMillis(), offset)
 
@@ -133,7 +139,7 @@ object YoutubeChunkDownloader {
             return
         }
         if (first.code == 403) {
-            if (!isRetryAfter403 && !usedProxyFallback) {
+            if (!isRetryAfter403) {
                 val itag = Regex("[?&]itag=(\\d+)").find(url)?.groupValues?.get(1)?.toIntOrNull()
                 val isAudio = destFile.name.contains(".aud.") ||
                     destFile.name.endsWith(".mp3", ignoreCase = true) ||
@@ -152,17 +158,7 @@ object YoutubeChunkDownloader {
                     return
                 }
             }
-            if (!usedProxyFallback) {
-                val vidId = Regex("(?:v=|youtu\\.be/|shorts/|embed/)([a-zA-Z0-9_-]{11})").find(item.url)?.groupValues?.get(1) ?: ""
-                val enc = URLEncoder.encode(url, "UTF-8")
-                val proxyUrl = "https://hkdownloader.online/api/download?type=youtube&id=$vidId&url=$enc&filename=stream.mp4"
-                if (offset == 0L) partFile.delete()
-                download(
-                    context, client, repository, item, proxyUrl, destFile,
-                    true, markCompleted, progressStart, progressEnd, true, onProgress
-                )
-                return
-            }
+            throw Exception("YouTube returned HTTP 403 for direct stream")
         }
         if (first.code != 200 && first.code != 206) {
             throw Exception("Failed with HTTP code ${first.code}")
@@ -233,15 +229,8 @@ object YoutubeChunkDownloader {
                     break
                 } else {
                     lastErr = Exception("Failed with HTTP code ${res.code}")
-                    if (res.code == 403 && !usedProxyFallback) {
-                        val vidId = Regex("(?:v=|youtu\\.be/|shorts/|embed/)([a-zA-Z0-9_-]{11})").find(item.url)?.groupValues?.get(1) ?: ""
-                        val enc = URLEncoder.encode(url, "UTF-8")
-                        val proxyUrl = "https://hkdownloader.online/api/download?type=youtube&id=$vidId&url=$enc&filename=stream.mp4"
-                        download(
-                            context, client, repository, item, proxyUrl, destFile,
-                            true, markCompleted, progressStart, progressEnd, true, onProgress
-                        )
-                        return
+                    if (res.code == 403) {
+                        throw lastErr
                     }
                     if (chunkSize > 256 * 1024L) chunkSize = 256 * 1024L
                 }

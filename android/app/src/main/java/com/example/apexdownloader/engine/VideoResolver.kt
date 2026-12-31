@@ -108,6 +108,7 @@ object VideoResolver {
     private val tikTokPublicApiResolver = TikTokPublicApiResolver()
     private val instagramDirectResolver = InstagramDirectResolver()
     private val youtubeDirectResolver = YouTubeDirectResolver()
+    private val ytDlpResolver = YtDlpResolver()
     private val twitterDirectResolver = TwitterDirectResolver()
     private val universalCloudResolver = UniversalCloudResolver()
     private val desktopServerResolver = DesktopServerResolver()
@@ -117,12 +118,12 @@ object VideoResolver {
     private fun chainFor(type: String): List<Resolver> {
         val base = when (type) {
             "google-drive", "dropbox" -> listOf(cloudStorageResolver)
-            "tiktok" -> listOf(tikTokPublicApiResolver, universalCloudResolver, cobaltResolver)
-            "instagram" -> listOf(universalCloudResolver, instagramDirectResolver, cobaltResolver)
-            "youtube" -> listOf(youtubeDirectResolver, universalCloudResolver, cobaltResolver)
-            "twitter" -> listOf(twitterDirectResolver, universalCloudResolver, cobaltResolver)
+            "tiktok" -> listOf(tikTokPublicApiResolver, ytDlpResolver, universalCloudResolver, cobaltResolver)
+            "instagram" -> listOf(ytDlpResolver, universalCloudResolver, instagramDirectResolver, cobaltResolver)
+            "youtube" -> listOf(ytDlpResolver, youtubeDirectResolver, universalCloudResolver, cobaltResolver)
+            "twitter" -> listOf(twitterDirectResolver, ytDlpResolver, universalCloudResolver, cobaltResolver)
             "direct-link" -> listOf(localDirectLinkResolver)
-            in videoPlatformTypes -> listOf(universalCloudResolver, cobaltResolver)
+            in videoPlatformTypes -> listOf(ytDlpResolver, universalCloudResolver, cobaltResolver)
             else -> listOf(localDirectLinkResolver)
         }
         // Always keep on-device direct resolvers first for YouTube, TikTok, and Twitter/X
@@ -1335,6 +1336,14 @@ private class TwitterDirectResolver : Resolver {
     }
 }
 
+
+/** On-device yt-dlp resolver (runs 100% locally on the phone's own IP). */
+private class YtDlpResolver : Resolver {
+    override val name = "yt-dlp"
+    override suspend fun resolve(url: String, type: String, ctx: ResolverContext): ResolveOutcome {
+        return YtDlpEngine.resolveFormats(url)
+    }
+}
 
 data class VideoFormat(
     val formatId: String,

@@ -10,6 +10,7 @@ import com.example.apexdownloader.engine.DownloadEngine
 import com.example.apexdownloader.engine.QualityPreset
 import com.example.apexdownloader.engine.VideoFormat
 import com.example.apexdownloader.engine.VideoResolver
+import com.example.apexdownloader.engine.YtDlpEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +22,10 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     private val engine = DownloadEngine(application, repository)
 
     private val prefs = application.getSharedPreferences("apex_settings", Context.MODE_PRIVATE)
+
+    init {
+        YtDlpEngine.initAsync(application)
+    }
 
     private val _desktopServerUrl = MutableStateFlow(prefs.getString("desktop_server", "") ?: "")
     val desktopServerUrl: StateFlow<String> = _desktopServerUrl.asStateFlow()
